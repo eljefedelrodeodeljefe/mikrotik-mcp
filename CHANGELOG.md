@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0](https://github.com/eljefedelrodeodeljefe/mikrotik-mcp/compare/v0.9.0...v0.10.0) (2026-12-05)
+
+
+### Features
+
+* Ethernet port, DNS settings and IP address set tools ([22f9143](https://github.com/eljefedelrodeodeljefe/mikrotik-mcp/commit/22f9143aadc7bd517bcfb300fa445f626e730f6f))
+* Ethernet port, DNS settings and IP address set tools ([f709101](https://github.com/eljefedelrodeodeljefe/mikrotik-mcp/commit/f7091019cc9f331d056cb20257256321dc0fe791))
+
 ## [0.9.0](https://github.com/eljefedelrodeodeljefe/mikrotik-mcp/compare/v0.8.0...v0.9.0) (2026-11-25)
 
 
