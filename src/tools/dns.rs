@@ -1,8 +1,9 @@
 use serde_json::{Value, json};
 
+use super::Props;
 use crate::client::RouterosClient;
-use crate::params::AddDnsStaticParams;
 use crate::params::RouterOsId;
+use crate::params::{AddDnsStaticParams, SetDnsSettingsParams};
 
 pub async fn get_settings(client: &RouterosClient) -> anyhow::Result<Value> {
     client.get("ip/dns").await
@@ -25,6 +26,18 @@ pub async fn add_static(client: &RouterosClient, p: &AddDnsStaticParams) -> anyh
 
 pub async fn remove_static(client: &RouterosClient, id: &RouterOsId) -> anyhow::Result<()> {
     client.delete("ip/dns/static", id).await
+}
+
+/// `/ip/dns set`. Only the fields given change.
+pub async fn set_settings(
+    client: &RouterosClient,
+    p: &SetDnsSettingsParams,
+) -> anyhow::Result<Value> {
+    let body = Props::new()
+        .text("servers", p.servers.as_deref())
+        .flag("allow-remote-requests", p.allow_remote_requests)
+        .into_changes("set_dns_settings")?;
+    client.post("ip/dns/set", &body).await
 }
 
 #[cfg(test)]
@@ -86,5 +99,38 @@ mod tests {
         };
         let result = add_static(&client, &p).await.unwrap();
         assert_eq!(result["name"], "nas.home.arpa");
+    }
+    #[tokio::test]
+    async fn set_settings_posts_only_given_fields() {
+        use wiremock::matchers::body_json;
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/rest/ip/dns/set"))
+            .and(body_json(json!({
+                "servers": "192.0.2.53,198.51.100.53",
+                "allow-remote-requests": "true"
+            })))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let client = RouterosClient::for_test(&server.uri());
+        let p = SetDnsSettingsParams {
+            servers: Some("192.0.2.53,198.51.100.53".into()),
+            allow_remote_requests: Some(true),
+        };
+        set_settings(&client, &p).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn set_settings_refuses_an_empty_update() {
+        let client = RouterosClient::for_test("http://127.0.0.1:9");
+        let p = SetDnsSettingsParams {
+            servers: None,
+            allow_remote_requests: None,
+        };
+        let err = set_settings(&client, &p).await.unwrap_err();
+        assert!(err.to_string().contains("at least one"), "{err}");
     }
 }
