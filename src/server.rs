@@ -464,6 +464,52 @@ impl MikrotikServer {
         Ok(Self::ok(&data))
     }
 
+    #[tool(
+        description = "List Ethernet interfaces from /interface/ethernet — name, \
+            auto-negotiation, speed, advertise, sfp-rate-select, mtu, disabled. Use the .id or \
+            name with set_ethernet"
+    )]
+    async fn list_ethernet(&self) -> Result<CallToolResult, ErrorData> {
+        let data = tools::interfaces::list_ethernet(&self.client)
+            .await
+            .map_err(tool_error)?;
+        Ok(Self::ok(&data))
+    }
+
+    #[tool(
+        description = "Monitor an Ethernet interface once (/interface/ethernet monitor once) — \
+            status, rate, full-duplex, auto-negotiation, advertising, \
+            link-partner-advertising and, for SFP cages, sfp-module-present, sfp-vendor-name, \
+            sfp-vendor-part-number, sfp-temperature, sfp-rx-power, sfp-tx-power"
+    )]
+    async fn monitor_ethernet(
+        &self,
+        Parameters(p): Parameters<EthernetMonitorParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        Self::require_field(&p.interface, "interface")?;
+        let data = tools::interfaces::monitor_ethernet(&self.client, &p)
+            .await
+            .map_err(tool_error)?;
+        Ok(Self::ok(&data))
+    }
+
+    #[tool(
+        description = "Set an Ethernet interface (/interface/ethernet set) by id or name: \
+            auto-negotiation, speed, advertise, disabled, comment. Only the fields given \
+            change. The link renegotiates at once; disabling the port this server talks \
+            through cuts it off"
+    )]
+    async fn set_ethernet(
+        &self,
+        Parameters(p): Parameters<SetEthernetParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.guard_write()?;
+        let data = tools::interfaces::set_ethernet(&self.client, &p)
+            .await
+            .map_err(tool_error)?;
+        Ok(Self::ok(&data))
+    }
+
     #[tool(description = "Get details for a specific interface by name")]
     async fn get_interface(
         &self,
@@ -584,6 +630,22 @@ impl MikrotikServer {
             .await
             .map_err(tool_error)?;
         Ok(Self::ok_msg("removed"))
+    }
+
+    #[tool(
+        description = "Set an IP address (/ip/address set) by .id from list_ip_addresses: \
+            address, interface, comment, disabled. Only the fields given change. Changing or \
+            disabling the address this server connects through cuts the session"
+    )]
+    async fn set_ip_address(
+        &self,
+        Parameters(p): Parameters<SetIpAddressParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.guard_write()?;
+        let data = tools::ip::set_address(&self.client, &p)
+            .await
+            .map_err(tool_error)?;
+        Ok(Self::ok(&data))
     }
 
     // ── Firewall — filter ─────────────────────────────────────────────────────
@@ -996,6 +1058,21 @@ impl MikrotikServer {
     )]
     async fn get_dns_settings(&self) -> Result<CallToolResult, ErrorData> {
         let data = tools::dns::get_settings(&self.client)
+            .await
+            .map_err(tool_error)?;
+        Ok(Self::ok(&data))
+    }
+
+    #[tool(
+        description = "Set DNS settings (/ip/dns set): servers (comma-separated), \
+            allow-remote-requests. Only the fields given change"
+    )]
+    async fn set_dns_settings(
+        &self,
+        Parameters(p): Parameters<SetDnsSettingsParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.guard_write()?;
+        let data = tools::dns::set_settings(&self.client, &p)
             .await
             .map_err(tool_error)?;
         Ok(Self::ok(&data))
