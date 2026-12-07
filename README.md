@@ -47,7 +47,7 @@ commit them.
 
 | Variable | Description |
 |----------|-------------|
-| `MIKROTIK_HOST` | RouterOS host, e.g. `192.168.88.1` or `router.lan`, no port |
+| `MIKROTIK_HOST` | RouterOS host, no port: `192.168.88.1`, `router.lan`, `fd00::1`, or IPv6 link-local with a zone such as `fe80::1%eth0` ([link-local](#ipv6-link-local)) |
 | `MIKROTIK_PASSWORD` | RouterOS password |
 
 ### Optional
@@ -71,6 +71,19 @@ commit them.
 Boolean variables take `true`/`false`, `1`/`0` or `yes`/`no`, in any case.
 Any other value, or a port that is not a number, stops the server at startup
 with an error naming the variable.
+
+### IPv6 link-local
+
+A factory-default RouterOS device boots with `192.168.88.1`, which clashes with
+the router already on the LAN; until it is configured it is reachable on its IPv6
+link-local address. Find it with `ping -6 ff02::1%<nic>` and set
+`MIKROTIK_HOST=fe80::…%<nic>` (brackets optional; the zone is an interface name or
+its index).
+
+Request URLs cannot hold a zone, so they name `routeros-link-local.invalid` and
+the server resolves that name to the zoned address itself. No certificate names
+that, so a zoned host needs `MIKROTIK_SCHEME=http` on a direct link or
+`MIKROTIK_TLS_INSECURE=true`; with verification on, the server refuses to start.
 
 ## TLS
 

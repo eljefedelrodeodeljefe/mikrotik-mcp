@@ -6,6 +6,7 @@ use tracing_subscriber::filter::LevelFilter;
 mod client;
 mod config;
 mod error;
+mod host;
 mod params;
 mod server;
 mod tools;

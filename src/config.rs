@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result, bail};
 
 use crate::client::SftpTarget;
+use crate::host::RouterHost;
 
 /// How the REST API is reached. `Http` sends the Basic auth header in
 /// cleartext and must be chosen explicitly.
@@ -38,7 +39,7 @@ pub enum Tls {
 }
 
 pub struct Config {
-    pub host: String,
+    pub host: RouterHost,
     pub scheme: Scheme,
     pub port: u16,
     pub username: String,
@@ -59,7 +60,7 @@ impl Config {
 
     pub fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self> {
         let mut warnings = Vec::new();
-        let host = lookup("MIKROTIK_HOST").context("MIKROTIK_HOST not set")?;
+        let host = RouterHost::parse(&lookup("MIKROTIK_HOST").context("MIKROTIK_HOST not set")?)?;
         let explicit_scheme = match lookup("MIKROTIK_SCHEME") {
             None => None,
             Some(v) => match v.to_ascii_lowercase().as_str() {
@@ -83,6 +84,13 @@ impl Config {
         let username = lookup("MIKROTIK_USER").unwrap_or_else(|| "admin".into());
         let password = lookup("MIKROTIK_PASSWORD").context("MIKROTIK_PASSWORD not set")?;
         let tls = tls_from_lookup(&lookup, scheme, &mut warnings)?;
+        if host.has_zone() && scheme == Scheme::Https && matches!(tls, Tls::Verify { .. }) {
+            bail!(
+                "MIKROTIK_HOST has a zone (%), so the router's certificate cannot be checked \
+                against a name; set MIKROTIK_TLS_INSECURE=true, or MIKROTIK_SCHEME=http on a \
+                direct link"
+            );
+        }
         if scheme == Scheme::Http {
             warnings.push(
                 "MIKROTIK_SCHEME=http: the RouterOS password is sent in cleartext on every request"
@@ -315,6 +323,33 @@ mod tests {
         let c = config(&[("MIKROTIK_TLS_VERIFY", "true")]).unwrap();
         assert_eq!(c.tls, Tls::Verify { ca_file: None });
         assert!(c.warnings.iter().any(|w| w.contains("deprecated")));
+    }
+
+    #[test]
+    fn zoned_host_with_verified_https_is_refused() {
+        let err = config(&[("MIKROTIK_HOST", "fe80::1%eth0")]).err().unwrap();
+        assert!(err.to_string().contains("zone"), "{err}");
+    }
+
+    #[test]
+    fn zoned_host_over_http_or_insecure_tls_is_accepted() {
+        let c = config(&[
+            ("MIKROTIK_HOST", "fe80::1%eth0"),
+            ("MIKROTIK_SCHEME", "http"),
+        ])
+        .unwrap();
+        assert!(c.host.has_zone());
+        let c = config(&[
+            ("MIKROTIK_HOST", "[fe80::1%eth0]"),
+            ("MIKROTIK_TLS_INSECURE", "true"),
+        ])
+        .unwrap();
+        assert_eq!(c.tls, Tls::Insecure);
+    }
+
+    #[test]
+    fn host_with_a_port_is_refused() {
+        assert!(config(&[("MIKROTIK_HOST", "192.168.88.1:80")]).is_err());
     }
 
     #[test]

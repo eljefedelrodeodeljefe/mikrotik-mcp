@@ -16,6 +16,7 @@ src/
 ├── main.rs          # binary entry point, stdio transport wiring, hot-reload watcher
 ├── server.rs        # thin MCP adapter — one #[tool] stub per tool, write gate
 ├── config.rs        # MIKROTIK_* env parsing, TLS and scheme settings
+├── host.rs          # MIKROTIK_HOST parsing: names, IPv6, link-local zones
 ├── client.rs        # RouterOS REST client (reqwest + rustls)
 ├── error.rs         # maps tool errors to MCP error codes
 ├── params/          # serde/schemars input structs, one file per domain
