@@ -23,6 +23,10 @@ thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
+# if_nametoindex, to turn an IPv6 zone such as `%eth0` into a scope id.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [dev-dependencies]
 # The client role, to drive the server over an in-process MCP session in tests.
 rmcp = { version = "1.7", features = ["client"] }

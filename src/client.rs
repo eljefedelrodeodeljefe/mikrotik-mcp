@@ -3,6 +3,7 @@ use reqwest::{Client, RequestBuilder, Response, StatusCode};
 use serde::{Serialize, de::DeserializeOwned};
 
 use crate::config::{Scheme, Tls};
+use crate::host::RouterHost;
 use crate::params::RouterOsId;
 
 /// Where the router should push an encrypted backup, via RouterOS
@@ -57,7 +58,7 @@ const MAX_RAW_ERROR_BODY: usize = 200;
 
 pub struct RouterosClient {
     base_url: String,
-    host: String,
+    host: RouterHost,
     username: String,
     password: String,
     client: Client,
@@ -65,7 +66,7 @@ pub struct RouterosClient {
 
 impl RouterosClient {
     pub fn new(
-        host: &str,
+        host: &RouterHost,
         scheme: Scheme,
         port: u16,
         username: &str,
@@ -96,11 +97,14 @@ impl RouterosClient {
                 }
             }
         }
+        if let Some((name, addr)) = host.resolve_override(port)? {
+            builder = builder.resolve(name, addr);
+        }
         let client = builder.build().context("failed to build HTTP client")?;
 
         Ok(Self {
-            base_url: format!("{}://{}:{}/rest", scheme.as_str(), host, port),
-            host: host.to_string(),
+            base_url: format!("{}://{}:{}/rest", scheme.as_str(), host.url_host(), port),
+            host: host.clone(),
             username: username.to_string(),
             password: password.to_string(),
             client,
@@ -297,7 +301,11 @@ impl RouterosClient {
         if let Some(local_path) = upload_from {
             cmd.arg("-T").arg(local_path);
         }
-        cmd.arg(format!("ftp://{}:21/{}", self.host, remote_filename));
+        cmd.arg(format!(
+            "ftp://{}:21/{}",
+            self.host.curl_host(),
+            remote_filename
+        ));
         let config = format!(
             "user = \"{}\"\n",
             curl_config_quote(&format!("{}:{}", self.username, self.password))
@@ -311,7 +319,7 @@ impl RouterosClient {
     pub fn for_test(server_uri: &str) -> Self {
         Self {
             base_url: format!("{}/rest", server_uri.trim_end_matches('/')),
-            host: "localhost".to_string(),
+            host: RouterHost::Name("localhost".to_string()),
             username: "admin".to_string(),
             password: "test".to_string(),
             client: Client::builder().build().unwrap(),
@@ -465,7 +473,14 @@ mod tests {
         let tls = Tls::Verify {
             ca_file: Some(path),
         };
-        RouterosClient::new("192.0.2.1", Scheme::Https, 443, "admin", "pw", &tls)
+        RouterosClient::new(
+            &RouterHost::Name("192.0.2.1".into()),
+            Scheme::Https,
+            443,
+            "admin",
+            "pw",
+            &tls,
+        )
     }
 
     #[test]
@@ -487,10 +502,47 @@ mod tests {
     #[test]
     fn scheme_is_taken_from_config_not_guessed_from_the_port() {
         let tls = Tls::Verify { ca_file: None };
-        let client = RouterosClient::new("r", Scheme::Https, 80, "u", "p", &tls).unwrap();
+        let client = RouterosClient::new(
+            &RouterHost::Name("r".into()),
+            Scheme::Https,
+            80,
+            "u",
+            "p",
+            &tls,
+        )
+        .unwrap();
         assert_eq!(client.base_url, "https://r:80/rest");
-        let client =
-            RouterosClient::new("r", Scheme::Http, 8080, "u", "p", &Tls::Insecure).unwrap();
+        let client = RouterosClient::new(
+            &RouterHost::Name("r".into()),
+            Scheme::Http,
+            8080,
+            "u",
+            "p",
+            &Tls::Insecure,
+        )
+        .unwrap();
         assert_eq!(client.base_url, "http://r:8080/rest");
+    }
+
+    #[test]
+    fn ipv6_hosts_are_bracketed_and_zones_kept_out_of_the_url() {
+        let plain = RouterHost::parse("fd00::1").unwrap();
+        let client =
+            RouterosClient::new(&plain, Scheme::Http, 80, "u", "p", &Tls::Insecure).unwrap();
+        assert_eq!(client.base_url, "http://[fd00::1]:80/rest");
+
+        // A numeric zone needs no interface lookup, so this runs anywhere.
+        let zoned = RouterHost::parse("fe80::1%1").unwrap();
+        let client =
+            RouterosClient::new(&zoned, Scheme::Http, 80, "u", "p", &Tls::Insecure).unwrap();
+        assert_eq!(
+            client.base_url,
+            format!("http://{}:80/rest", crate::host::LINK_LOCAL_PLACEHOLDER)
+        );
+        let args = argv(&client.ftp_command(None, "r.backup").0);
+        assert!(
+            args.iter().any(|a| a == "ftp://[fe80::1%251]:21/r.backup"),
+            "{args:?}"
+        );
     }
 }

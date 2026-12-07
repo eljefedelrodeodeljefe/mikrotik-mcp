@@ -727,6 +727,7 @@ name = "mikrotik-mcp"
 version = "0.9.0"
 dependencies = [
  "anyhow",
+ "libc",
  "reqwest",
  "rmcp",
  "schemars",
