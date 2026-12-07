@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.10.0](https://github.com/eljefedelrodeodeljefe/mikrotik-mcp/compare/v0.9.0...v0.10.0) (2026-12-07)
+
+
+### Features
+
+* accept IPv6 and link-local hosts with a zone in MIKROTIK_HOST ([0ff9007](https://github.com/eljefedelrodeodeljefe/mikrotik-mcp/commit/0ff900789a2abc0f3002616d605fbed24749304f))
+* accept IPv6 and link-local hosts with a zone in MIKROTIK_HOST ([85f6203](https://github.com/eljefedelrodeodeljefe/mikrotik-mcp/commit/85f6203c01a31bf615e06c9e045ada3bf200e265))
+* Ethernet port, DNS settings and IP address set tools ([22f9143](https://github.com/eljefedelrodeodeljefe/mikrotik-mcp/commit/22f9143aadc7bd517bcfb300fa445f626e730f6f))
+* Ethernet port, DNS settings and IP address set tools ([f709101](https://github.com/eljefedelrodeodeljefe/mikrotik-mcp/commit/f7091019cc9f331d056cb20257256321dc0fe791))
+
 ## [0.9.0](https://github.com/eljefedelrodeodeljefe/mikrotik-mcp/compare/v0.8.0...v0.9.0) (2026-11-25)
 
 
